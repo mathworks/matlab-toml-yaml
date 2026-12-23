@@ -2,6 +2,14 @@ classdef writeyamlStyleTest < ConfigurationFileTestCase
     % Tests for writeyaml formatting paths: flow-style cell arrays, nested
     % mapping values, and section spacing.
 
+    properties (TestParameter)
+        singleItemCell = struct( ...
+            "string", struct("value", {{"main"}}, "expected", "items:" + newline + "  - main"), ...
+            "number", struct("value", {{1}}, "expected", "items:" + newline + "  - 1"), ...
+            "mapping", struct("value", {{struct("a", 1)}}, "expected", "items:" + newline + "  - a: 1"), ...
+            "nestedCell", struct("value", {{{"x"}}}, "expected", "items:" + newline + "  - - x"));
+    end
+
     methods(Access = private)
         function text = writeAndRead(testCase, data, varargin)
             file = testCase.tempFile("out.yaml");
@@ -41,6 +49,35 @@ classdef writeyamlStyleTest < ConfigurationFileTestCase
 
             testCase.verifySubstring(text, "- 1", ...
                 "Block style is the default rendering for sequences");
+        end
+
+        % --- Single-item sequences (issue #62) -----------------------------
+
+        function testSingleItemCellInBlockStyleStartsOnNewLine(testCase, singleItemCell)
+            data = struct("items", {singleItemCell.value});
+
+            text = testCase.writeAndRead(data, "ArrayStyle", "block");
+
+            testCase.verifyEqual(strip(text), singleItemCell.expected, ...
+                "A single-item sequence should start on the line after its key");
+        end
+
+        function testSingleItemCellUnderNestedKeyStartsOnNewLine(testCase)
+            config = yamldata();
+            config.on.pull_request.branches = {"main"};
+
+            text = testCase.writeAndRead(config);
+
+            expected = join(["on:", "  pull_request:", "    branches:", "      - main"], newline);
+            testCase.verifyEqual(strip(text), expected);
+        end
+
+        function testSingleItemCellInFlowStyleStaysInline(testCase)
+            data = struct("items", {{"main"}});
+
+            text = testCase.writeAndRead(data, "ArrayStyle", "flow");
+
+            testCase.verifyEqual(strip(text), "items: [main]");
         end
 
         % --- Section spacing and nested values -----------------------------

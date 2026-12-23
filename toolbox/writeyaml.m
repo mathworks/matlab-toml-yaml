@@ -140,9 +140,11 @@ function yamlText = configDataToYAML(data, depth, indentSize, flowStyle, precisi
         % Nested objects (ConfigurationData, struct, Map) are ALWAYS on new line
         % Multi-line values (arrays in block style) are on new line
         % Simple scalars and flow arrays can be on same line
+        % Block sequences are ALWAYS on new line, even with a single item
         isNestedObject = isa(value, 'matlab.io.config.ConfigurationData');
+        isBlockSequence = iscell(value) && ~isempty(value) && ~(flowStyle && isvector(value));
 
-        if isNestedObject || contains(valueYAML, newline)
+        if isNestedObject || isBlockSequence || contains(valueYAML, newline)
             yamlLines(i) = indent + key + ":" + newline + valueYAML;
         else
             yamlLines(i) = indent + key + ": " + valueYAML;
