@@ -99,8 +99,14 @@ function lines = removeComments(lines)
         % Find comment symbol not in quotes
         inQuotes = false;
         quoteChar = '';
+        isEscaped = false;
         for j = 1:length(line)
-            if ~inQuotes && (line(j) == '"' || line(j) == '''')
+            if isEscaped
+                % Character after a backslash in a double-quoted string
+                isEscaped = false;
+            elseif inQuotes && quoteChar == '"' && line(j) == '\'
+                isEscaped = true;
+            elseif ~inQuotes && (line(j) == '"' || line(j) == '''')
                 inQuotes = true;
                 quoteChar = line(j);
             elseif inQuotes && line(j) == quoteChar
@@ -435,9 +441,13 @@ function value = parseValue(valueStr, arrayFormat, datetimeType)
     end
 
     % Check for quoted string
-    if (startsWith(valueStr, '"') && endsWith(valueStr, '"')) || ...
-            (startsWith(valueStr, '''') && endsWith(valueStr, ''''))
-        value = string(valueStr(2:end-1));
+    if strlength(valueStr) >= 2 && startsWith(valueStr, '"') && endsWith(valueStr, '"')
+        value = unescapeDoubleQuoted(valueStr(2:end-1));
+        return;
+    end
+    if strlength(valueStr) >= 2 && startsWith(valueStr, '''') && endsWith(valueStr, '''')
+        % Single-quoted: the only escape is '' for a literal quote
+        value = string(strrep(valueStr(2:end-1), '''''', ''''));
         return;
     end
 
@@ -502,6 +512,39 @@ function dt = parseYamlDatetime(str)
         return;
     catch
     end
+end
+
+function value = unescapeDoubleQuoted(content)
+    %UNESCAPEDOUBLEQUOTED Resolve YAML escape sequences in a double-quoted scalar
+    %   Supports \\ \" \/ \n \r \t \0 and \e.
+    %   Unrecognized sequences are kept verbatim.
+
+    content = char(content);
+    if ~contains(content, '\')
+        value = string(content);
+        return;
+    end
+
+    escapeMap = dictionary( ...
+        ["\", """", "/", "n", "r", "t", "0", "e"], ...
+        ["\", """", "/", string(newline), string(char(13)), ...
+         string(char(9)), string(char(0)), string(char(27))]);
+
+    result = strings(1, strlength(content));
+    numParts = 0;
+    i = 1;
+    while i <= length(content)
+        numParts = numParts + 1;
+        if content(i) == '\' && i < length(content) && isKey(escapeMap, string(content(i + 1)))
+            result(numParts) = escapeMap(string(content(i + 1)));
+            i = i + 2;
+        else
+            result(numParts) = content(i);
+            i = i + 1;
+        end
+    end
+
+    value = join(result(1:numParts), "");
 end
 
 function mustBeNonzeroLengthText(str)
