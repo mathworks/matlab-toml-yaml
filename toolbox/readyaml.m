@@ -95,28 +95,37 @@ end
 function lines = removeComments(lines)
     %REMOVECOMMENTS Remove comments from YAML lines
     for i = 1:length(lines)
-        line = lines{i};
-        % Find comment symbol not in quotes
-        inQuotes = false;
-        quoteChar = '';
-        isEscaped = false;
-        for j = 1:length(line)
-            if isEscaped
-                % Character after a backslash in a double-quoted string
-                isEscaped = false;
-            elseif inQuotes && quoteChar == '"' && line(j) == '\'
-                isEscaped = true;
-            elseif ~inQuotes && (line(j) == '"' || line(j) == '''')
-                inQuotes = true;
-                quoteChar = line(j);
-            elseif inQuotes && line(j) == quoteChar
-                inQuotes = false;
-            elseif ~inQuotes && line(j) == '#'
-                % Trim only trailing whitespace; leading whitespace is
-                % the line's indentation
-                lines{i} = strip(line(1:j-1), "right");
-                break;
-            end
+        commentStart = findCommentStart(lines{i});
+        if commentStart > 0
+            % Trim only trailing whitespace; leading whitespace is the
+            % line's indentation
+            lines{i} = strip(lines{i}(1:commentStart-1), "right");
+        end
+    end
+end
+
+function commentStart = findCommentStart(line)
+    %FINDCOMMENTSTART Index of the first '#' outside quotes, or 0 if none
+    %   A backslash inside a double-quoted string escapes the next
+    %   character, so \" does not end the string.
+
+    commentStart = 0;
+    inQuotes = false;
+    quoteChar = '';
+    isEscaped = false;
+    for j = 1:length(line)
+        if isEscaped
+            isEscaped = false;
+        elseif inQuotes && quoteChar == '"' && line(j) == '\'
+            isEscaped = true;
+        elseif ~inQuotes && (line(j) == '"' || line(j) == '''')
+            inQuotes = true;
+            quoteChar = line(j);
+        elseif inQuotes && line(j) == quoteChar
+            inQuotes = false;
+        elseif ~inQuotes && line(j) == '#'
+            commentStart = j;
+            return;
         end
     end
 end
@@ -441,11 +450,11 @@ function value = parseValue(valueStr, arrayFormat, datetimeType)
     end
 
     % Check for quoted string
-    if strlength(valueStr) >= 2 && startsWith(valueStr, '"') && endsWith(valueStr, '"')
+    if isQuotedWith(valueStr, '"')
         value = unescapeDoubleQuoted(valueStr(2:end-1));
         return;
     end
-    if strlength(valueStr) >= 2 && startsWith(valueStr, '''') && endsWith(valueStr, '''')
+    if isQuotedWith(valueStr, '''')
         % Single-quoted: the only escape is '' for a literal quote
         value = string(strrep(valueStr(2:end-1), '''''', ''''));
         return;
@@ -519,32 +528,30 @@ function value = unescapeDoubleQuoted(content)
     %   Supports \\ \" \/ \n \r \t \0 and \e.
     %   Unrecognized sequences are kept verbatim.
 
-    content = char(content);
-    if ~contains(content, '\')
-        value = string(content);
+    persistent escapeMap
+    if isempty(escapeMap)
+        escapeMap = dictionary( ...
+            ["\", """", "/", "n", "r", "t", "0", "e"], ...
+            ["\", """", "/", string(newline), string(char(13)), ...
+             string(char(9)), string(char(0)), string(char(27))]);
+    end
+
+    % Split around recognized escapes. Matching runs left to right, so in
+    % \\n the escaped backslash is consumed first and the n stays literal.
+    content = convertCharsToStrings(content);
+    [escapes, literalParts] = regexp(content, '\\[\\"/nrte0]', 'match', 'split');
+    if isempty(escapes)
+        value = content;
         return;
     end
 
-    escapeMap = dictionary( ...
-        ["\", """", "/", "n", "r", "t", "0", "e"], ...
-        ["\", """", "/", string(newline), string(char(13)), ...
-         string(char(9)), string(char(0)), string(char(27))]);
+    replacements = escapeMap(extractAfter(escapes, 1));
+    value = join(literalParts, replacements);
+end
 
-    result = strings(1, strlength(content));
-    numParts = 0;
-    i = 1;
-    while i <= length(content)
-        numParts = numParts + 1;
-        if content(i) == '\' && i < length(content) && isKey(escapeMap, string(content(i + 1)))
-            result(numParts) = escapeMap(string(content(i + 1)));
-            i = i + 2;
-        else
-            result(numParts) = content(i);
-            i = i + 1;
-        end
-    end
-
-    value = join(result(1:numParts), "");
+function tf = isQuotedWith(text, quoteChar)
+    %ISQUOTEDWITH True if text is at least two characters wrapped in quoteChar
+    tf = strlength(text) >= 2 && startsWith(text, quoteChar) && endsWith(text, quoteChar);
 end
 
 function mustBeNonzeroLengthText(str)
