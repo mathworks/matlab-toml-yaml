@@ -114,35 +114,10 @@ This toolbox implements a simplified YAML parser optimized for configuration fil
 
 ## Agent Skill
 
-The [matlab-toml-yaml skill](skills/matlab-toml-yaml/SKILL.md) provides a compact
-guide to the toolbox's functions, common workflows, and edge cases for coding
-agents. Install the MATLAB toolbox separately using the instructions above.
-
-Download or clone this repository, then copy the entire
-`skills/matlab-toml-yaml` folder into your agent's skills directory:
-
-| Agent | Across all projects | In one project |
-|---|---|---|
-| Codex | `~/.agents/skills/matlab-toml-yaml/` | `<project>/.agents/skills/matlab-toml-yaml/` |
-| Claude Code | `~/.claude/skills/matlab-toml-yaml/` | `<project>/.claude/skills/matlab-toml-yaml/` |
-
-For example, from this repository's root, install for Codex across projects:
-
-```bash
-mkdir -p ~/.agents/skills
-cp -R skills/matlab-toml-yaml ~/.agents/skills/
-```
-
-Codex users can also ask its built-in skill installer:
-
-```text
-$skill-installer Install skills/matlab-toml-yaml from https://github.com/mathworks/matlab-toml-yaml
-```
-
-Invoke `$matlab-toml-yaml` in Codex or `/matlab-toml-yaml` in Claude Code to
-verify discovery. Agents can also select the skill automatically for relevant
-tasks. If it does not appear, restart the agent. To update a copied installation,
-replace its skill folder with the latest version from this repository.
+The [matlab-toml-yaml skill](skills/matlab-toml-yaml/SKILL.md) ships with the
+toolbox. To enable it, copy `skills/matlab-toml-yaml` into `~/.agents/skills/`
+for Codex or `~/.claude/skills/` for Claude Code. For a project-only install,
+use the corresponding directory under your project root.
 
 ## License
 
