@@ -13,9 +13,12 @@ Use this toolbox for configuration files that benefit from MATLAB dot notation,
 ordered keys, and conversion to and from MATLAB containers.
 It requires MATLAB R2022b or later, with no additional toolboxes.
 
-Install the toolbox from the repository's releases, or add the cloned source's
-`toolbox` directory to the MATLAB path. Installing this skill supplies agent
-instructions; install the MATLAB toolbox separately to use its functions.
+Install from [File Exchange](https://www.mathworks.com/matlabcentral/fileexchange/184722-matlab-toolbox-for-toml-and-yaml)
+with `mpminstall tomlyaml` in MATLAB R2026b or later and MATLAB Online.
+For earlier releases, download the `.mltbx` from
+[GitHub Releases](https://github.com/mathworks/matlab-toml-yaml/releases),
+or add the cloned source's `toolbox` directory to the MATLAB path. Installing
+this skill supplies agent instructions; install the MATLAB toolbox separately.
 
 ## Function reference
 

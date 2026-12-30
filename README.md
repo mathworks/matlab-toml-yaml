@@ -19,7 +19,14 @@ The MATLAB&reg; Toolbox for TOML and YAML adds support for reading and writing Y
 
 ## Installation
 
-Download the latest `.mltbx` file from [Releases](https://github.com/mathworks/matlab-toml-yaml/releases). Open the file, or install programmatically:
+In MATLAB R2026b or later and MATLAB Online, install directly from
+[File Exchange](https://www.mathworks.com/matlabcentral/fileexchange/184722-matlab-toolbox-for-toml-and-yaml):
+
+```matlab
+mpminstall tomlyaml
+```
+
+Alternatively, download the latest `.mltbx` file from [Releases](https://github.com/mathworks/matlab-toml-yaml/releases). Open the file, or install programmatically:
 
 ```matlab
 matlab.addons.toolbox.installToolbox("MATLAB_Toolbox_for_TOML_and_YAML.mltbx")
