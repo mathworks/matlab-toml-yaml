@@ -114,10 +114,17 @@ This toolbox implements a simplified YAML parser optimized for configuration fil
 
 ## Agent Skill
 
-The [matlab-toml-yaml skill](skills/matlab-toml-yaml/SKILL.md) ships with the
-toolbox. To enable it, copy `skills/matlab-toml-yaml` into `~/.agents/skills/`
-for Codex or `~/.claude/skills/` for Claude Code. For a project-only install,
-use the corresponding directory under your project root.
+After installing the toolbox, run this in MATLAB to locate the bundled
+`matlab-toml-yaml` skill folder.
+
+```matlab
+skillFolder = fullfile(fileparts(which("readyaml")), "skills", "matlab-toml-yaml")
+```
+
+Copy the entire folder into `~/.agents/skills/` for Codex or `~/.claude/skills/`
+for Claude Code. For a project-only install, use `.agents/skills/` or
+`.claude/skills/` under the project root. In a source checkout, use
+`skills/matlab-toml-yaml/`. [Source repository](https://github.com/mathworks/matlab-toml-yaml)
 
 ## License
 

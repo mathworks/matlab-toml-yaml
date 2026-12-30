@@ -1,15 +1,26 @@
 ---
 name: matlab-toml-yaml
 description: >-
-  Read, create, modify, and write YAML or TOML configuration files in MATLAB
-  using the matlab-toml-yaml toolbox and its YAMLData and TOMLData objects.
+  Read, create, modify, and write YAML (.yaml, .yml) and TOML (.toml)
+  configuration files in MATLAB with readyaml, readtoml, writeyaml, writetoml,
+  YAMLData, and TOMLData. Use for matlab.toml, pyproject.toml, .gitlab-ci.yml,
+  .github/workflows/ci.yml, compose.yaml, and environment.yml.
 ---
 
 # MATLAB Toolbox for TOML and YAML
 
 ## Overview and prerequisites
 
-This guide describes toolbox version 0.1.7.
+This guide describes toolbox version 0.1.7. Check the enabled add-on version in
+MATLAB.
+
+```matlab
+addons = matlab.addons.installedAddons;
+addons.Version(addons.Name == "MATLAB Toolbox for TOML and YAML" & addons.Enabled)
+```
+
+For a source checkout, check its revision. For other versions, consult the
+function help shipped with that version.
 
 Use this toolbox for configuration files that benefit from MATLAB dot notation,
 ordered keys, and conversion to and from MATLAB containers.
@@ -38,7 +49,10 @@ or `untitled.toml` in the current directory and overwrite existing output files.
 
 ## Common workflows
 
-Read, modify, inspect, and write a YAML configuration:
+Read, modify, write, and verify a YAML configuration. Both writers default to
+six significant digits for floating-point values. Use `Precision=17` when
+preserving doubles matters. MATLAB numeric types and large integers can still
+change during a round trip.
 
 ```matlab
 config = readyaml("server_config.yaml");
@@ -47,11 +61,14 @@ if iskey(config, "cache")
     config.cache.ttl = 7200;
 end
 show(config);
-writeyaml(config, "server_config_updated.yaml");
+outputFile = "server_config_updated.yaml";
+writeyaml(config, outputFile, Precision=17);
+saved = readyaml(outputFile);
+assert(isequaln(saved.database.port, config.database.port));
 ```
 
 For TOML, use `readtoml` and `writetoml` with the same access syntax.
-Use `show(config)` to preview the object's serialized representation.
+Use `show(config)` to preview serialization with the default precision.
 
 Create a new configuration, including keys with special characters:
 
@@ -76,8 +93,8 @@ Both writers also accept those containers directly, without an explicit import.
 
 ## Working with data objects
 
-- Call methods with function syntax: `keys(config)`, `iskey(config, "name")`,
-  `isfield(config, "name")`, `rmfield(config, "name")`, and `show(config)`.
+- Call methods with function syntax such as `keys(config)`, `iskey(config, "name")`,
+  `rmfield(config, "name")`, and `show(config)`. `isfield` is an alias for `iskey`.
   Dot syntax accesses data keys, including keys named `keys` or `show`.
 - Use the original key for assignment, as in `config.("build-system") = value`.
   Lookup aliases follow `matlab.lang.makeValidName`, so `config.build_system`
@@ -94,47 +111,39 @@ Both writers also accept those containers directly, without an explicit import.
   On object arrays, lookup errors if every element lacks the key. When only
   some elements lack it, access returns missing values where the type supports
   them. Integer, logical, and heterogeneous values can make access error.
-  Filter with `items(iskey(items, "name"))` before accessing optional keys.
+
+Filter records with `iskey` before accessing an optional key.
+
+```matlab
+users = [yamldata(struct("email", "user@example.com")), yamldata()];
+withEmail = users(iskey(users, "email"));
+```
 
 ## Options and edge cases
 
-- **YAML sequences.** Use block syntax for top-level sequences and for sequences
-  with strings containing commas. Top-level block sequences of mappings return
-  row arrays. Homogeneous scalar sequences generally become typed column vectors,
-  and mixed sequences use cells. Typed row vectors assigned to data objects
-  become columns.
-- **Single-item YAML sequences.** Use `readyaml(file, ArrayType="cell")` to keep
-  a supported one-item sequence as a cell array. To create one, assign a cell,
-  as in `config.branches = {"main"}`. An empty flow sequence `[]` returns an
-  empty string array even with `ArrayType="cell"`.
-- **TOML arrays.** `readtoml` has no `ArrayType` option. One-item arrays can read
-  as scalars. For a known one-item array, wrap the value in a cell before
-  writing, as in `config.deps = {config.deps}`. Mixed arrays can error, and
-  nested numeric arrays can flatten.
-- **Dates.** `readyaml` defaults to `DatetimeType="string"` and `readtoml`
-  defaults to `DatetimeType="datetime"`. Both accept either value. YAML date
-  detection is heuristic. `DatetimeType="string"` preserves the date characters
-  on read. Writing that value back to TOML emits a quoted string.
-- **Nulls and empty values:** YAML `null`, `~`, valueless keys, and bare sequence
-  items read as `[]`. Sequences containing nulls stay cells to preserve entries.
-  The YAML writer writes empty arrays and missing values as `null`. TOML has no
-  null type; its writer represents missing values as empty strings.
-- **Precision:** Both writers default to `Precision=6` significant digits for
-  floating-point values. Increase precision when needed (for example,
-  `Precision=17` for doubles), then verify values after rereading. This does not
-  guarantee preservation of every MATLAB numeric type or large integer.
-- **Formatting:** YAML defaults to `ArrayStyle="block"`; TOML uses `"auto"`.
-  Both support `ArrayStyle="flow"` and `"block"`, `NumIndentationSpaces`, and
-  `SectionSpacing="loose"` or `"compact"`. TOML also provides table and string
-  style options; consult its writer documentation for the full list.
-- **YAML subset:** Anchors/aliases, tags, multiple documents, complex keys,
-  literal/folded block scalars, and multiline plain scalars are unsupported.
-  Flow mappings and nested flow sequences are not robustly supported. Inspect
-  input for these constructs rather than assuming successful parsing preserves
-  their meaning.
-- **Round trips:** Comments and original formatting are not retained. Treat
-  read/modify/write as regenerating a configuration; verify important values
-  and sequence structure instead of promising lossless text or type fidelity.
+| Case | Read behavior | Write behavior or workaround |
+|---|---|---|
+| YAML sequence at the root | Block sequences of mappings return a row array. Root flow sequences can return an empty `YAMLData` object. | Use block syntax at the root. |
+| YAML flow sequence with quoted commas | The reader can split a quoted string at a comma. | Use block sequences for strings containing commas. |
+| One-item YAML sequence | `ArrayType="cell"` keeps a supported one-item sequence as a cell array. | Assign a cell, as in `config.branches = {"main"}`. |
+| YAML nulls and empty sequences | `null`, `~`, valueless keys, and bare sequence items read as `[]`. Sequences containing nulls stay cells. An empty flow sequence `[]` reads as an empty string array even with `ArrayType="cell"`. | Empty arrays and missing values write as `null`. |
+| TOML arrays | One-item arrays can read as scalars, mixed arrays can error, and nested numeric arrays can flatten. `readtoml` has no `ArrayType` option. | For a known one-item array, use `config.deps = {config.deps}` before writing. |
+| Dates | `readyaml` defaults to `DatetimeType="string"` and uses heuristic date detection in datetime mode. `readtoml` defaults to `DatetimeType="datetime"`. Both accept either value. | `DatetimeType="string"` preserves the date characters on read. The TOML writer emits a quoted string for that value. |
+| Missing values in TOML | TOML has no null type. | MATLAB missing values write as empty strings. |
+
+Homogeneous YAML scalar sequences generally become typed column vectors, and
+mixed sequences use cells. Typed row vectors assigned to data objects become
+columns.
+
+YAML anchors and aliases, tags, multiple documents, complex keys, block scalars,
+and multiline plain scalars are unsupported. Flow mappings and nested flow
+sequences can be misread. Inspect input for these constructs before rewriting it.
+
+YAML defaults to `ArrayStyle="block"` and TOML to `"auto"`. Both writers accept
+`ArrayStyle="flow"` and `"block"`, `NumIndentationSpaces`, and
+`SectionSpacing="loose"` or `"compact"`. See the TOML writer reference for table
+and string styles. Rewriting a file discards comments and original formatting.
+Check important values and sequence structure after rereading.
 
 ## Reporting issues
 
@@ -146,9 +155,9 @@ For security vulnerabilities, follow [SECURITY.md](https://github.com/mathworks/
 
 ## Further reading
 
-- [Reading YAML and parser limitations](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/readyaml.md)
-- [Reading TOML](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/readtoml.md)
-- [YAML writer options](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/writeyaml.md)
-- [TOML writer options](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/writetoml.md)
-- [Data object reference](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/YAMLData.md)
-- [Example scripts](https://github.com/mathworks/matlab-toml-yaml/tree/main/toolbox/examples)
+- [Reading YAML and parser limitations](https://github.com/mathworks/matlab-toml-yaml/blob/v0.1.7/toolbox/doc/readyaml.md)
+- [Reading TOML](https://github.com/mathworks/matlab-toml-yaml/blob/v0.1.7/toolbox/doc/readtoml.md)
+- [YAML writer options](https://github.com/mathworks/matlab-toml-yaml/blob/v0.1.7/toolbox/doc/writeyaml.md)
+- [TOML writer options](https://github.com/mathworks/matlab-toml-yaml/blob/v0.1.7/toolbox/doc/writetoml.md)
+- [Data object reference](https://github.com/mathworks/matlab-toml-yaml/blob/v0.1.7/toolbox/doc/YAMLData.md)
+- [Example scripts](https://github.com/mathworks/matlab-toml-yaml/tree/v0.1.7/toolbox/examples)
