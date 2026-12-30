@@ -123,6 +123,14 @@ Both writers also accept those containers directly, without an explicit import.
   read/modify/write as regenerating a configuration; verify important values
   and sequence structure instead of promising lossless text or type fidelity.
 
+## Reporting issues
+
+When asked to file a toolbox bug or feature request, use this repository's
+[GitHub Issues](https://github.com/mathworks/matlab-toml-yaml/issues).
+Check existing issues first. Include a minimal YAML/TOML example, MATLAB and
+toolbox versions, and expected versus actual behavior.
+For security vulnerabilities, follow [SECURITY.md](https://github.com/mathworks/matlab-toml-yaml/blob/main/SECURITY.md).
+
 ## Further reading
 
 - [Reading YAML and parser limitations](https://github.com/mathworks/matlab-toml-yaml/blob/main/toolbox/doc/readyaml.md)
